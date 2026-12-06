@@ -13,7 +13,7 @@
   <WebUI>http://[IP]:[PORT:8484]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/sidimam/unraid-gateway/main/templates/unraid-gateway.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/sidimam/unraid-gateway/main/assets/icon.png</Icon>
-  <ExtraParams>--health-cmd "curl -fsS http://127.0.0.1:8484/healthz || exit 1" --health-interval 30s</ExtraParams>
+  <ExtraParams>--health-cmd "curl -fsS http://127.0.0.1:8484/healthz || exit 1" --health-interval 30s --security-opt no-new-privileges:true --cap-drop ALL --cap-add SETUID --cap-add SETGID --memory=3g</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <DateInstalled/>

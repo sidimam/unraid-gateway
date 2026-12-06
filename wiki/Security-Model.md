@@ -51,6 +51,12 @@ The web UI shows who is connected and what is being streamed. A session opened w
 5. Cloudflare Access (service token) if you want requests filtered before they reach your home.
 6. Watch the logs: every request is one JSON line with client IP and status; `login failed` and `login locked` lines are worth alerting on.
 
+## Container hardening and image updates (0.18.2+)
+
+- **Least privilege.** The template runs the container with `--security-opt no-new-privileges:true --cap-drop ALL --cap-add SETUID --cap-add SETGID --memory=3g`. The entrypoint needs root only to make Unraid's notification spool writable and then drops to `nobody:users` (99:100) with `su-exec`, which is what SETUID and SETGID are for; the gateway process itself holds no capabilities. 3 GB leaves room for the item index of a large array (about 1.2 GB in use with 1.5 million items).
+- **Scanned images.** Every image is built for amd64 and arm64 and scanned by Trivy; it is published only without fixable HIGH or CRITICAL findings. A weekly rebuild (Sunday 04:00 UTC) republishes the latest release with fresh Alpine packages as `X.Y.Z`, `latest` and `X.Y.Z-rYYYYMMDD` (to roll back). Pushes to `main` and pull requests are built and scanned but never published; Dependabot proposes Go module, base image and Actions updates.
+- **Shares.** Mount read-only (`:ro` in the template, or `READ_ONLY=true` for the whole gateway) the shares you only need to browse.
+
 ## Reporting
 
 Please report security issues privately via GitHub (*Security → Report a vulnerability*) rather than in a public issue.
