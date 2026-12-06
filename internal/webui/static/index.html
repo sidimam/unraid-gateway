@@ -151,6 +151,15 @@
 
     <!-- Settings (0.17): compact admin cards on top, then appearance, users and devices. -->
     <div class="tab" id="tab-settings" hidden>
+      <!-- Security level (0.18.3): the same indicator as iCloud Control, the Raccoglitore and Spaggiari Gateway. -->
+      <details class="card settings-global" id="sec-card" open>
+        <summary><h2 data-i18n="sec_title">Security level</h2><span class="sec-score" id="sec-score"></span><span class="pill" id="sec-level"></span><button class="info" type="button" data-tip="sec_intro" aria-label="info">i</button><div class="spacer"></div><button id="sec-refresh" class="ghost" type="button" data-i18n-title="refresh" title="Refresh">↻</button></summary>
+        <div class="body">
+          <div class="stats" id="sec-areas"></div>
+          <ul class="sec-checks" id="sec-checks"></ul>
+          <p id="sec-error" class="muted small" hidden></p>
+        </div>
+      </details>
       <div class="compact settings-global">
         <details class="card">
           <summary><h2 data-i18n="tab_keys">Unraid API keys</h2><span class="muted small" data-i18n="needs_admin">(needs an ADMIN key)</span><button class="info" type="button" data-tip="keys_intro" aria-label="info">i</button></summary>

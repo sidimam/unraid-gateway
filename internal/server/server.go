@@ -55,6 +55,7 @@ type Server struct {
 	syncs    *syncs.Store
 	logins   loginCoalescer
 	sys      sysHistory
+	seen     transportSeen // 0.18.3: HTTPS vs plain HTTP since start, for the security level
 	stop     chan struct{}
 }
 
@@ -243,6 +244,8 @@ func (s *Server) routes() http.Handler {
 	private.HandleFunc("POST /api/v1/keys", s.handleKeyCreate)
 	private.HandleFunc("DELETE /api/v1/keys/{id}", s.handleKeyDelete)
 	private.HandleFunc("POST /api/v1/keys/rotate", s.handleKeyRotate)
+	// 0.18.3: security level for Settings (admin).
+	private.HandleFunc("GET /api/v1/security", s.handleSecurity)
 	// The container console (`gw activity`) reads it on loopback without a token; everyone else
 	// goes through the normal authentication. More specific pattern, so it wins over /api/v1/.
 	for _, pattern := range []string{"GET /api/v1/activity", "GET /api/v1/devices", "DELETE /api/v1/devices", "DELETE /api/v1/devices/{id}",
@@ -596,7 +599,9 @@ func bearer(r *http.Request) string {
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.seen.observe(r, s.cfg.TrustProxy)
 		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")

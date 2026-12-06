@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.18.3 (2026-12-06)
+- **Security level in Settings** (admin): a score from 0 to 100 with high/medium/low, per-area scores and one row per check — what was found and what to do — computed from the real state of the gateway (configuration, HTTPS seen since start, security headers of the web UI page, mount table, `/config` permissions, process user, capabilities, no-new-privileges, cgroup memory limit, image age). Same method as the other home services. API: `GET /api/v1/security`. Texts in the seven languages of the web UI.
+- **Strict Content-Security-Policy** on every response and on the web UI (`script-src 'self'; style-src 'self'`, no inline style: the transfer progress bar now sets its width through CSSOM).
+- **Item index private**: `index.db` and its `-wal`/`-shm` files are set to 0600 at start (SQLite created them 0644).
+
 ## v0.18.2 (2026-12-06)
 Security maintenance (audit of 5 Dec 2026); no functional changes.
 - **Go 1.27 toolchain** (module `go 1.26.0`) instead of the unsupported 1.23: fixes the standard-library CVEs reported by Trivy, including CVE-2025-68121 (`crypto/tls`, critical).

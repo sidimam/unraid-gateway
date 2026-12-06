@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"strings"
 	"syscall"
@@ -79,6 +80,13 @@ func Open(dbPath string) (*Index, error) {
 	if err := ix.migrate(); err != nil {
 		db.Close()
 		return nil, err
+	}
+	if dbPath != ":memory:" {
+		// 0.18.3: the catalogue of every file name stays private to the gateway user (SQLite creates it 0644 and gives
+		// the -wal/-shm files the permissions of the main file).
+		for _, p := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
+			_ = os.Chmod(p, 0o600)
+		}
 	}
 	return ix, nil
 }

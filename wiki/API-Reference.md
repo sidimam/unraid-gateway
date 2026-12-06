@@ -174,3 +174,10 @@ The registry itself (`GET /api/v1/devices`, `DELETE /api/v1/devices/{id}`, `DELE
 | `GET` | `/api/v1/notify/settings` | Admin. Current channels with secrets masked (`has*` flags), `source`: env or file. |
 | `PUT` | `/api/v1/notify/settings` | Admin. `{unraidEnabled, unraidApiKey, smtpHost, smtpPort, smtpTls, smtpUser, smtpPassword, smtpFrom, smtpTo, telegramToken, telegramChatId}` → saved in `/config/notify.json`, applied immediately; an empty or masked secret keeps the stored one. |
 | `DELETE` | `/api/v1/notify/settings` | Admin. Removes the file and returns to the container variables. |
+
+## Security level (0.18.3+)
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/v1/security` | Admin. `{score, level: high/medium/low, areas: [{area, score}], counts: {ok, warn, risk}, checks: [{area, id, state: ok/warn/risk, weight, params}], at}`. Checks carry an id and parameters, not text (the web UI words them in its seven languages). Ids: `https`, `userauth`, `lockout`, `session`, `devices`, `webuikey`, `headers` (access); `shares`, `config`, `unraid` (data); `user`, `privileges`, `memory`, `image` (container). A fact that cannot be read leaves its check out. |
+
