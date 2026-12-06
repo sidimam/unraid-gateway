@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.18.2 (2026-12-06)
+Security maintenance (audit of 5 Dec 2026); no functional changes.
+- **Go 1.27 toolchain** (module `go 1.26.0`) instead of the unsupported 1.23: fixes the standard-library CVEs reported by Trivy, including CVE-2025-68121 (`crypto/tls`, critical).
+- **`golang.org/x/crypto` v0.60.0** (was a 2020 snapshot pulled in by the SMB client, with 15 `ssh` CVEs) and `golang.org/x/sys` v0.50.0.
+- **Image on Alpine 3.24**, pinned by digest, with `apk upgrade` at build time (musl `regcomp` fix).
+- **Build pipeline**: every image is scanned by Trivy and published only without fixable HIGH/CRITICAL findings; a weekly rebuild (Sunday 04:00 UTC) republishes the latest tag with fresh base packages (`X.Y.Z`, `latest`, `X.Y.Z-rYYYYMMDD`); `main` and pull requests only build and scan. `latest` now moves only with a release, no longer on every push to `main`. Actions pinned by SHA, Dependabot for Go modules, Docker and Actions.
+
 ## v0.18.1 (2026-11-12)
 Item index: requests no longer queue behind the background scan.
 - **Subtree queries use the index.** Deleting or moving a directory (and overwriting or deleting a file through the API, which removes the old entry) looked up the descendants with `LIKE`, which SQLite cannot serve from the unique index on `items.path`: every call read the whole table. On a catalogue of 1.5 million items that is 3–4 s per call (12 Nov 2026), and since the index has a single connection, every listing and upload of every client waited behind it — for hours while the full scan removed thousands of thumbnails Immich had deleted. The queries now use a path range (`path >= 'p/' AND path < 'p0'`): 2–3 ms on the same database.

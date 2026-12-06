@@ -1,0 +1,38 @@
+# Aggiornamenti proposti da Dependabot (dal 6/12/2026, come negli altri repo dei container): una PR a settimana per
+# ecosistema, patch e minor raggruppate. Le PR NON si uniscono mai così come sono (l'unico autore dei commit deve restare
+# Simone): si applica la modifica a mano nel clone, si fanno i test, si committa come Simone e si chiude la PR.
+# cooldown: Dependabot propone solo versioni pubblicate da almeno 14 giorni.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: saturday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: saturday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: saturday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

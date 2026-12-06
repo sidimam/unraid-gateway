@@ -1,61 +1,127 @@
 name: build
 
+# Test a ogni push e PR. L'immagine (ghcr.io/sidimam/unraid-gateway, pubblica) si costruisce in locale per amd64 e arm64
+# e passa da Trivy: si pubblica solo se nessuna delle due ha CVE HIGH/CRITICAL con una correzione disponibile (dal 6/12/2026).
+#   - tag vX.Y.Z → X.Y.Z e latest
+#   - domenica alle 04:00 UTC (e a mano con «Run workflow») → ricostruzione dell'ultimo tag senza cache: X.Y.Z, latest e
+#     X.Y.Z-rAAAAMMGG per poter tornare indietro
+#   - main e PR → solo costruzione e scansione, niente push
+# Schema comune ai container di casa (RepoCasa, docs/sicurezza/sessioni/smart-home-pipeline.md).
+# Le action sono fissate per SHA (le aggiorna Dependabot); Trivy è l'immagine ufficiale fissata per digest.
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
   test:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.23"
+          go-version: "1.27"
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
 
   image:
     needs: test
-    if: github.event_name != 'pull_request'
+    if: always() && (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - id: ver
-        # Tag builds report the tag; main builds report the nearest tag plus commit (e.g. v0.2.1-3-gabc1234).
-        run: echo "version=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - id: meta
+        name: Cosa costruire
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            push:refs/tags/v*)
+              v="${GITHUB_REF_NAME#v}"; push=true; tags="$IMAGE:$v,$IMAGE:latest" ;;
+            schedule:*|workflow_dispatch:*)
+              t="$(git tag -l 'v*' --sort=-v:refname | head -1)"; git checkout -q "$t"
+              v="${t#v}"; push=true; tags="$IMAGE:$v,$IMAGE:latest,$IMAGE:$v-r$(date -u +%Y%m%d)" ;;
+            *)
+              v="$(git describe --tags --always)-dev"; push=false; tags="" ;;
+          esac
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "build=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
+          echo "push=$push" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "Versione $v, push=$push, tag: ${tags:-nessuno}"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Le due architetture si costruiscono e si scansionano una per volta; la pubblicazione rifà la build dalla loro
+      # cache, quindi spinge gli stessi strati scansionati.
+      - name: Costruzione amd64 (senza cache, così apk upgrade prende sempre le correzioni)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          pull: true
+          no-cache: true
+          tags: unraid-gateway:scan-amd64
+          build-args: VERSION=${{ steps.meta.outputs.build }}
+          cache-to: type=gha,scope=amd64,mode=max
+      - name: Costruzione arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          push: false
+          pull: true
+          no-cache: true
+          tags: unraid-gateway:scan-arm64
+          build-args: VERSION=${{ steps.meta.outputs.build }}
+          cache-to: type=gha,scope=arm64,mode=max
+      - name: Trivy (blocca le HIGH/CRITICAL correggibili)
+        run: |
+          for a in amd64 arm64; do
+            echo "== $a"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY" image \
+              --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "unraid-gateway:scan-$a"
+          done
+      - if: steps.meta.outputs.push == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha
-      - uses: docker/build-push-action@v6
+      - name: Pubblicazione delle immagini scansionate
+        if: steps.meta.outputs.push == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ steps.ver.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.revision }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+          build-args: VERSION=${{ steps.meta.outputs.build }}
+          cache-from: |
+            type=gha,scope=amd64
+            type=gha,scope=arm64
