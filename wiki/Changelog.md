@@ -6,6 +6,7 @@ Security maintenance (audit of 5 Dec 2026); no functional changes.
 - **`golang.org/x/crypto` v0.60.0** (was a 2020 snapshot pulled in by the SMB client, with 15 `ssh` CVEs) and `golang.org/x/sys` v0.50.0.
 - **Image on Alpine 3.24**, pinned by digest, with `apk upgrade` at build time (musl `regcomp` fix).
 - **Build pipeline**: every image is scanned by Trivy and published only without fixable HIGH/CRITICAL findings; a weekly rebuild (Sunday 04:00 UTC) republishes the latest tag with fresh base packages (`X.Y.Z`, `latest`, `X.Y.Z-rYYYYMMDD`); `main` and pull requests only build and scan. `latest` now moves only with a release, no longer on every push to `main`. Actions pinned by SHA, Dependabot for Go modules, Docker and Actions.
+- **Unraid template hardened**: `--security-opt no-new-privileges:true --cap-drop ALL --cap-add SETUID --cap-add SETGID --memory=3g` (see [Security model](Security-Model)).
 
 ## v0.18.1 (2026-11-12)
 Item index: requests no longer queue behind the background scan.
