@@ -71,7 +71,7 @@ func (h *sysHistory) since(t time.Time, step time.Duration) []sysSample {
 	return out
 }
 
-const sysSampleQuery = `{ metrics { cpu { percentTotal } memory { percentTotal used total } } }`
+const sysSampleQuery = `{ metrics { cpu { percentTotal } memory { percentTotal used total available } } }`
 
 // runSystemSampler reads Unraid's load every minute with the key remembered for the web UI
 // (WEBUI_API_KEY / /config/webui.key); without one, the Health charts stay empty.
@@ -105,19 +105,21 @@ func (s *Server) sampleSystem() {
 		Metrics struct {
 			CPU    struct{ PercentTotal float64 } `json:"cpu"`
 			Memory struct {
-				PercentTotal float64
-				Used, Total  int64
+				PercentTotal           float64
+				Used, Total, Available int64
 			} `json:"memory"`
 		} `json:"metrics"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil {
 		return
 	}
-	mem := out.Metrics.Memory.PercentTotal
-	if mem == 0 && out.Metrics.Memory.Total > 0 {
-		mem = float64(out.Metrics.Memory.Used) * 100 / float64(out.Metrics.Memory.Total)
+	m := out.Metrics.Memory
+	used := memoryInUse(m.Used, m.Total, m.Available)
+	mem := m.PercentTotal
+	if mem == 0 && m.Total > 0 {
+		mem = float64(used) * 100 / float64(m.Total)
 	}
-	s.sys.add(sysSample{T: time.Now(), CPU: out.Metrics.CPU.PercentTotal, Mem: mem, MemUsed: out.Metrics.Memory.Used, MemTotal: out.Metrics.Memory.Total})
+	s.sys.add(sysSample{T: time.Now(), CPU: out.Metrics.CPU.PercentTotal, Mem: mem, MemUsed: used, MemTotal: m.Total})
 }
 
 // GET /api/v1/system/history?range=24h|7d — CPU and memory load over time (0.17).

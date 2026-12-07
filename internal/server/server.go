@@ -513,7 +513,7 @@ const systemQuery = `{ info { os { hostname fqdn distro release kernel arch upti
   versions { core { unraid kernel api } }
   devices { gpu { id type vendorname productid class } }
   networkInterfaces { name macAddress mtu speed operstate type ipAddress } }
-  metrics { memory { used total } } }`
+  metrics { memory { used total available } } }`
 
 // handleSystem returns Unraid's hardware and OS facts (the GraphQL "data" object) for the web UI.
 func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
@@ -526,7 +526,37 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = w.Write(fixMemoryUsed(data))
+}
+
+// memoryInUse is the memory really taken (0.18.5): Unraid's metrics.memory.used is total minus free, so it counts the
+// page cache and the ZFS ARC too (61 of 62 GB on a NAS whose dashboard says 25 %). total − available matches Unraid's
+// own dashboard and percentTotal; used is the fallback when available is missing.
+func memoryInUse(used, total, available int64) int64 {
+	if available > 0 && available <= total {
+		return total - available
+	}
+	return used
+}
+
+// fixMemoryUsed rewrites metrics.memory.used in a GraphQL "data" object with memoryInUse; anything else is unchanged.
+func fixMemoryUsed(data []byte) []byte {
+	var doc map[string]any
+	if json.Unmarshal(data, &doc) != nil {
+		return data
+	}
+	metrics, _ := doc["metrics"].(map[string]any)
+	mem, _ := metrics["memory"].(map[string]any)
+	num := func(k string) int64 { f, _ := mem[k].(float64); return int64(f) }
+	if mem == nil || num("total") == 0 {
+		return data
+	}
+	mem["used"] = memoryInUse(num("used"), num("total"), num("available"))
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return data
+	}
+	return out
 }
 
 func (s *Server) handleGraphQL(w http.ResponseWriter, r *http.Request) {

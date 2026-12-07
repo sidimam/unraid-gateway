@@ -69,3 +69,24 @@ func TestPostureSummaryWrongTokenLocksOut(t *testing.T) {
 		t.Fatalf("after 2 failures: got %d", rec.Code)
 	}
 }
+
+func TestFixMemoryUsed(t *testing.T) {
+	// The NAS on 7 Dec 2026: Unraid says used 64.9 GB (total − free), available 50.1 GB, dashboard 25 %.
+	in := []byte(`{"info":{"os":{"hostname":"Tower"}},"metrics":{"memory":{"used":64875671552,"total":66775457792,"available":50058665984}}}`)
+	var out struct {
+		Info    map[string]any                               `json:"info"`
+		Metrics struct{ Memory struct{ Used, Total int64 } } `json:"metrics"`
+	}
+	if err := json.Unmarshal(fixMemoryUsed(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Metrics.Memory.Used != 66775457792-50058665984 || out.Info == nil {
+		t.Fatalf("got %+v", out)
+	}
+	if got := memoryInUse(10, 100, 0); got != 10 {
+		t.Fatalf("fallback: %d", got)
+	}
+	if string(fixMemoryUsed([]byte(`{"info":{}}`))) != `{"info":{}}` {
+		t.Fatal("data without metrics must be unchanged")
+	}
+}

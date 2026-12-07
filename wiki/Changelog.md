@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.18.5 (2026-12-07)
+- **Memory in use is right again.** Unraid's API calls *used* the total minus the free memory, so it counted the file cache and the ZFS ARC too: Health showed 61 of 62 GB (98 %) on a NAS whose dashboard says 25 %. The gateway now uses total − available, in `GET /api/v1/system` (Health › Memory) and in the Unraid load history; the result matches Unraid's own dashboard.
+
 ## v0.18.4 (2026-12-07)
 - **Security summary for dashboards:** `GET /api/sicurezza/riepilogo` returns score, level and the number of checks ok / warning / risk — the same evaluation as Settings › Security level, numbers only. It opens with a dedicated bearer token (`POSTURE_TOKEN`, best passed with `--env-file`): unset → 404, wrong token → 401 and a failed attempt for the lockout. Used by the Security section of the home Homepage.
 
