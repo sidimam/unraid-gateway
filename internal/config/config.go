@@ -70,6 +70,9 @@ type Config struct {
 	TelegramToken, TelegramChatID                                         string
 	// WebUIKey is an Unraid API key the web UI may use with one click (WEBUI_API_KEY); empty = none.
 	WebUIKey string
+	// PostureToken opens GET /api/sicurezza/riepilogo, the numbers-only security summary read by Homepage
+	// (POSTURE_TOKEN); empty = the endpoint does not exist.
+	PostureToken string
 	// WebUIKeyFile is where "Remember this key on the gateway" stores the key (WEBUI_API_KEY_FILE).
 	WebUIKeyFile string
 	// IndexDB is the SQLite file of the item index ("" disables the index, ":memory:" keeps it in RAM).
@@ -106,6 +109,7 @@ func Load() (Config, error) {
 		SharesConfig:       env("SHARES_CONFIG", env("SHARES_CONFIG_DIR", "/unraid-shares/smb-shares.conf")),
 		IndexDB:            env("INDEX_DB", "/config/index.db"),
 		WebUIKey:           env("WEBUI_API_KEY", ""),
+		PostureToken:       strings.TrimSpace(env("POSTURE_TOKEN", "")),
 		DeviceRegistration: env("DEVICE_REGISTRATION", "on"),
 		DevicesFile:        env("DEVICES_FILE", "/config/devices.json"),
 		NotifyUnraidAPIKey: env("NOTIFY_UNRAID_API_KEY", ""),

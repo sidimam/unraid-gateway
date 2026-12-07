@@ -47,6 +47,7 @@ The image runs as UID 99 / GID 100 (`nobody:users`), Unraid's defaults, so files
 | Variable | Default | Meaning |
 |---|---|---|
 | `WEBUI_API_KEY` | empty | An Unraid API key the web UI may use with one click. |
+| `POSTURE_TOKEN` | empty | Opens `GET /api/sicurezza/riepilogo`, the numbers-only security summary for a dashboard such as Homepage (0.18.4). Empty: the endpoint does not exist (404). Keep it out of the template: pass it with `--env-file=` in *Extra Parameters*. |
 | `WEBUI_API_KEY_FILE` | `/config/webui.key` | Where "Remember this key on the gateway" stores the key (0600). Empty disables remembering. |
 
 Whoever can open the web UI can use the stored key: keep the gateway on the LAN or behind Cloudflare Access. The Unraid user/password (USER_AUTH) are still asked.

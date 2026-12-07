@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.18.4 (2026-12-07)
+- **Security summary for dashboards:** `GET /api/sicurezza/riepilogo` returns score, level and the number of checks ok / warning / risk — the same evaluation as Settings › Security level, numbers only. It opens with a dedicated bearer token (`POSTURE_TOKEN`, best passed with `--env-file`): unset → 404, wrong token → 401 and a failed attempt for the lockout. Used by the Security section of the home Homepage.
+
 ## v0.18.3 (2026-12-06)
 - **Security level in Settings** (admin): a score from 0 to 100 with high/medium/low, per-area scores and one row per check — what was found and what to do — computed from the real state of the gateway (configuration, HTTPS seen since start, security headers of the web UI page, mount table, `/config` permissions, process user, capabilities, no-new-privileges, cgroup memory limit, image age). Same method as the other home services. API: `GET /api/v1/security`. Texts in the seven languages of the web UI.
 - **Strict Content-Security-Policy** on every response and on the web UI (`script-src 'self'; style-src 'self'`, no inline style: the transfer progress bar now sets its width through CSSOM).

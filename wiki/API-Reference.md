@@ -180,4 +180,5 @@ The registry itself (`GET /api/v1/devices`, `DELETE /api/v1/devices/{id}`, `DELE
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/api/v1/security` | Admin. `{score, level: high/medium/low, areas: [{area, score}], counts: {ok, warn, risk}, checks: [{area, id, state: ok/warn/risk, weight, params}], at}`. Checks carry an id and parameters, not text (the web UI words them in its seven languages). Ids: `https`, `userauth`, `lockout`, `session`, `devices`, `webuikey`, `headers` (access); `shares`, `config`, `unraid` (data); `user`, `privileges`, `memory`, `image` (container). A fact that cannot be read leaves its check out. |
+| `GET` | `/api/sicurezza/riepilogo` | 0.18.4. Not a session API: `Authorization: Bearer <POSTURE_TOKEN>` only, and that token opens nothing else. `POSTURE_TOKEN` unset → 404; wrong or missing token → 401, counted by the login lockout (429 while locked). `200` with `Cache-Control: no-store`: `{app, versione, punteggio, livello: alto/medio/basso, ok, attenzione, problemi, quando}` — the same evaluation as `/api/v1/security`, numbers only (no check ids, details or remedies). Italian field names: shared contract of the home dashboards. |
 

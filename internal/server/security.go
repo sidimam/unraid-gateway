@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -47,6 +49,39 @@ func (s *Server) handleSecurity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, posture.Evaluate(s.securityFacts(), time.Now()))
+}
+
+// postureLevels words the level in Italian for the shared Homepage contract (RepoCasa docs/sicurezza/riepilogo-homepage.md).
+var postureLevels = map[string]string{"high": "alto", "medium": "medio", "low": "basso"}
+
+// GET /api/sicurezza/riepilogo — numbers-only summary of the security level for Homepage, opened by POSTURE_TOKEN as a
+// bearer token. No token configured: 404. Wrong or missing token: 401, counted by the login lockout. Same evaluation as
+// GET /api/v1/security; no check names, details or remedies.
+func (s *Server) handlePostureSummary(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.PostureToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	ip := auth.ClientIP(r, s.cfg.TrustProxy)
+	if s.sessions.Locked(ip) {
+		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
+		return
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	a, b := sha256.Sum256([]byte(strings.TrimSpace(got))), sha256.Sum256([]byte(s.cfg.PostureToken))
+	if !ok || subtle.ConstantTimeCompare(a[:], b[:]) != 1 {
+		s.sessions.Fail(ip)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="unraid-gateway"`)
+		writeErr(w, http.StatusUnauthorized, "invalid token")
+		return
+	}
+	res := posture.Evaluate(s.securityFacts(), time.Now())
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"app": "unraid-gateway", "versione": Version, "punteggio": res.Score, "livello": postureLevels[res.Level],
+		"ok": res.Counts[posture.OK], "attenzione": res.Counts[posture.Warn], "problemi": res.Counts[posture.Risk],
+		"quando": res.At.UTC().Format(time.RFC3339),
+	})
 }
 
 func (s *Server) securityFacts() posture.Facts {

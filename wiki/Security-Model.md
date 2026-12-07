@@ -55,6 +55,8 @@ The web UI shows who is connected and what is being streamed. A session opened w
 
 Settings › **Security level** (and `GET /api/v1/security`, admin) scores the gateway from 0 to 100 on what it can verify at that moment: transport (HTTPS seen since start, a plain-HTTP request from a public address is a serious risk), Unraid user sign-in, lockout and session lifetime, device registry, where the web UI key is stored, the security headers of the web UI page (a strict Content-Security-Policy since 0.18.3: scripts and styles only from the gateway), writable shares, permissions of the files in `/config` (the item index is set to 0600 at start since 0.18.3), the link to Unraid, the process user, capabilities, no-new-privileges, the memory limit and the image age. Each check weighs 1–3; a warning counts half, a risk nothing; high from 90, medium from 65, and a serious risk always means low.
 
+A dashboard can read the same evaluation, as numbers only, from `GET /api/sicurezza/riepilogo` (0.18.4) with a dedicated read-only token (`POSTURE_TOKEN`): it shows score, level and how many checks are ok, warning or risk, never which ones or why. No token configured, no endpoint; a wrong token counts as a failed sign-in for the lockout.
+
 ## Container hardening and image updates (0.18.2+)
 
 - **Least privilege.** The template runs the container with `--security-opt no-new-privileges:true --cap-drop ALL --cap-add SETUID --cap-add SETGID --memory=3g`. The entrypoint needs root only to make Unraid's notification spool writable and then drops to `nobody:users` (99:100) with `su-exec`, which is what SETUID and SETGID are for; the gateway process itself holds no capabilities. 3 GB leaves room for the item index of a large array (about 1.2 GB in use with 1.5 million items).

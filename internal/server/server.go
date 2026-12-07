@@ -207,6 +207,7 @@ func (s *Server) routes() http.Handler {
 	})
 	public.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	public.HandleFunc("GET /api/v1/auth/stored-key", s.handleStoredKeyInfo)
+	public.HandleFunc("GET /api/sicurezza/riepilogo", s.handlePostureSummary)
 
 	private := http.NewServeMux()
 	private.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
